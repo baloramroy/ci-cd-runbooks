@@ -1,4 +1,4 @@
-# Kubernetes Cluster Installation with kubeadm
+# Kubernetes Cluster Installation with `kubeadm`
 
 ## Installation Overview
 
