@@ -570,3 +570,78 @@ Either version works with `SystemdCgroup = true`. This guide assumes RHEL 9 (cgr
 Complete the installation and configuration on `k8s-master`, `k8s-worker01`, and `k8s-worker02`.
 
 ---
+
+
+## 11. Install and Configure Kubernetes Components
+
+Install the Kubernetes components `kubelet`, `kubeadm`, and `kubectl` on **all three nodes**.
+
+- `kubeadm`: Bootstraps and manages the Kubernetes cluster.
+- `kubelet`: Runs on every node and manages Pods and containers.
+- `kubectl`: Command-line tool used to communicate with and manage the Kubernetes cluster.
+
+### 11.1 Configure the Kubernetes Repository
+
+Create the Kubernetes repository configuration file:
+
+```bash
+cat <<EOF | tee /etc/yum.repos.d/kubernetes.repo
+[kubernetes]
+name=Kubernetes
+baseurl=https://pkgs.k8s.io/core:/stable:/v1.37/rpm/
+enabled=1
+gpgcheck=1
+gpgkey=https://pkgs.k8s.io/core:/stable:/v1.37/rpm/repodata/repomd.xml.key
+exclude=kubelet kubeadm kubectl cri-tools kubernetes-cni
+EOF
+```
+
+**Note:** The repository URL points to Kubernetes v1.37. The `exclude` parameter prevents Kubernetes packages from being upgraded during normal system updates.
+
+### 11.2 Install Kubernetes Components
+
+Install the three packages:
+
+```bash
+dnf install -y kubelet kubeadm kubectl --disableexcludes=kubernetes
+```
+
+### 11.3 Enable the kubelet Service
+
+Enable kubelet to start automatically during system boot:
+
+```bash
+systemctl enable kubelet
+```
+
+The kubelet may restart repeatedly before cluster initialization because it is waiting for its Kubernetes configuration. This is expected at this stage.
+
+### 11.4 Verify the Installation
+
+Check the installed versions:
+
+```bash
+kubeadm version
+kubelet --version
+kubectl version --client
+```
+
+Verify that the kubelet service is enabled:
+
+```bash
+systemctl is-enabled kubelet
+```
+
+Expected output:
+
+```text
+enabled
+```
+
+### 11.5 Repeat on All Nodes
+
+Complete the repository configuration, package installation, and verification on `k8s-master`, `k8s-worker01`, and `k8s-worker02`.
+
+---
+
+
