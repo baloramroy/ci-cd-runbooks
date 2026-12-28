@@ -1,0 +1,399 @@
+# SOP: Jenkins Build Agent Setup and Configuration
+
+Your intended architecture is:
+
+- **Jenkins Controller:** Manages Jenkins, jobs, pipelines, configurations and scheduling.
+- **Jenkins Build Agent:** Executes builds, automated tests and other pipeline tasks.
+- **Controller should not execute builds.** All build workloads should run on agents.
+
+We'll use the SSH launch method for Linux agents. It is a straightforward approach for a Linux-based Jenkins environment.
+
+## Recommended architecture
+
+Linux / CentOS Stream 9
+
+## 1. Objective
+
+Configure a separate Linux server as a Jenkins Build Agent so that Jenkins Controller can delegate build and test workloads to the agent.
+
+## 2. Architecture
+
+**Jenkins Controller**
+
+- Jenkins LTS · Java 21 · Port 8080
+- Management and scheduling only
+- SSH connection · Port 22
+
+**Jenkins Build Agent**
+
+- Linux · Java 21 · Build tools
+- Build and test execution
+- Source code checkout, compilation, testing and artifact generation happen on the agent.
+
+## 3. Prerequisites
+
+| Component | Requirement |
+| --- | --- |
+| Controller | Jenkins LTS installed |
+| Controller OS | CentOS Stream 9 |
+| Controller Java | Java 21 |
+| Agent OS | CentOS Stream 9 / RHEL 9 |
+| Agent Java | Java 21 |
+| Connection | SSH (TCP 22) |
+| Jenkins web | TCP 8080, restricted access |
+
+**Important:** Java is required on the agent because Jenkins uses Java to run the agent process. The agent does not need a separate Jenkins controller installation.
+
+## 4. Prepare the Build Agent Server
+
+Perform the following steps on the separate build agent server.
+
+### 4.1 Install Java and required packages
+
+For Java-based builds, install the JDK:
+
+```bash
+dnf install java-21-openjdk java-21-openjdk-devel git openssh-server
+```
+
+Start and enable SSH:
+
+```bash
+systemctl enable --now sshd
+```
+
+Verify Java:
+
+```bash
+java -version
+javac -version
+```
+
+Verify SSH:
+
+```bash
+systemctl status sshd
+```
+
+**Note:**
+
+- `java-21-openjdk` provides the Java runtime.
+- `java-21-openjdk-devel` provides development tools such as `javac`, needed for Java compilation.
+- Maven, Gradle, Docker and other build tools should be installed according to the applications being built.
+
+### 4.2 Create a dedicated Jenkins agent user
+
+Do not use the root account for Jenkins agent execution.
+
+```bash
+useradd -m -s /bin/bash jenkins-agent
+```
+
+Create the agent workspace:
+
+```bash
+mkdir -p /home/jenkins-agent/workspace
+chown -R jenkins-agent:jenkins-agent /home/jenkins-agent
+```
+
+Verify:
+
+```bash
+id jenkins-agent
+ls -ld /home/jenkins-agent
+```
+
+### 4.3 Configure SSH access
+
+The Jenkins controller will connect to the agent using SSH public-key authentication.
+
+On the controller, generate a dedicated SSH key pair as the Jenkins service user:
+
+```bash
+sudo -u jenkins mkdir -p /var/lib/jenkins/.ssh
+
+sudo -u jenkins ssh-keygen \
+-t ed25519 \
+-f /var/lib/jenkins/.ssh/agent_key
+```
+
+Set a passphrase when prompted and retain it for Jenkins credentials.
+
+Display the public key:
+
+```bash
+sudo cat /var/lib/jenkins/.ssh/agent_key.pub
+```
+
+Copy the public key.
+
+On the build agent, execute:
+
+```bash
+sudo mkdir -p /home/jenkins-agent/.ssh
+
+sudo vi /home/jenkins-agent/.ssh/authorized_keys
+```
+
+Paste the public key and save.
+
+Set the correct permissions:
+
+```bash
+sudo chown -R jenkins-agent:jenkins-agent \
+/home/jenkins-agent/.ssh
+
+sudo chmod 700 /home/jenkins-agent/.ssh
+
+sudo chmod 600 \
+/home/jenkins-agent/.ssh/authorized_keys
+```
+
+### 4.4 Verify SSH connectivity
+
+From the Jenkins controller:
+
+```bash
+sudo -u jenkins ssh \
+-i /var/lib/jenkins/.ssh/agent_key \
+jenkins-agent@AGENT_IP
+```
+
+Replace `AGENT_IP` with the actual build agent IP address.
+
+If the connection succeeds without a password prompt (other than the key's passphrase, if configured), SSH authentication is working.
+
+Verify that:
+
+- TCP port 22 is reachable from the controller.
+- The agent's SSH service is running.
+- Public-key authentication is working.
+- The agent user can access its home directory.
+
+**Security:** Restrict SSH access to the controller's IP using the firewall or network ACL. Verify the agent's SSH host-key fingerprint before trusting it.
+
+## 5. Configure Jenkins Controller
+
+Perform the following steps in the Jenkins web interface.
+
+### 5.1 Install SSH Build Agents plugin
+
+Navigate to:
+
+`Manage Jenkins → Plugins → Available plugins`
+
+Search for:
+
+`SSH Build Agents`
+
+Install the plugin if it is not already installed.
+
+Official reference: [SSH Build Agents plugin](https://plugins.jenkins.io/ssh-slaves/).
+
+### 5.2 Add SSH credentials
+
+Navigate to:
+
+`Manage Jenkins → Credentials → System → Global credentials`
+
+Select **Add Credentials**.
+
+Configure:
+
+| Field | Value |
+| --- | --- |
+| Kind | SSH Username with private key |
+| ID | `jenkins-agent-ssh` |
+| Description | Jenkins Build Agent SSH |
+| Username | `jenkins-agent` |
+| Private Key | Enter directly |
+| Passphrase | Your SSH key passphrase |
+
+To obtain the private key:
+
+```bash
+sudo cat /var/lib/jenkins/.ssh/agent_key
+```
+
+Copy its contents into the Private Key field.
+
+Save the credentials.
+
+**Important:** Never copy the private key to the agent. Only the public key belongs in the agent's `authorized_keys` file.
+
+### 5.3 Add a new Jenkins node
+
+Navigate to:
+
+`Manage Jenkins → Nodes → New Node`
+
+Enter:
+
+```text
+Node name: linux-build-agent-01
+```
+
+Select:
+
+`Permanent Agent`
+
+Click Create.
+
+Configure the following:
+
+| Configuration | Value |
+| --- | --- |
+| Name | `linux-build-agent-01` |
+| Description | Linux Build Agent |
+| Number of executors | `2` |
+| Remote root directory | `/home/jenkins-agent` |
+| Labels | `linux-build` |
+| Usage | Only build jobs with label expressions matching this node |
+| Launch method | Launch agents via SSH |
+| Host | `AGENT_IP` |
+| Credentials | `jenkins-agent-ssh` |
+| Host Key Verification Strategy | Known hosts file Verification Strategy |
+
+Save the configuration.
+
+Executor count 2 is an initial example. Adjust it according to the agent's CPU, RAM and build workload.
+
+### 5.4 Configure SSH host-key verification
+
+Before connecting, verify the agent's SSH host-key fingerprint through a trusted channel.
+
+Add its verified host key to the Jenkins service user's known-hosts file:
+
+```bash
+sudo -u jenkins ssh-keyscan -H AGENT_IP \
+>> /var/lib/jenkins/.ssh/known_hosts
+```
+
+Ensure permissions:
+
+```bash
+sudo chown jenkins:jenkins \
+/var/lib/jenkins/.ssh/known_hosts
+
+sudo chmod 600 /var/lib/jenkins/.ssh/known_hosts
+```
+
+This allows Jenkins to verify the agent's identity during SSH connections.
+
+### 5.5 Verify agent connection
+
+Navigate to:
+
+`Manage Jenkins → Nodes → linux-build-agent-01`
+
+Check the agent status.
+
+Expected status: **Online**
+
+If the agent is offline, check its node log for SSH authentication, Java, network or host-key verification errors.
+
+## 6. Disable Build Execution on Controller
+
+Since the requirement is to use agents exclusively for builds, disable executors on the Jenkins controller.
+
+Navigate to:
+
+`Manage Jenkins → Nodes → Built-In Node → Configure`
+
+Change:
+
+| Setting | Value |
+| --- | --- |
+| Number of executors | `0` |
+
+Save the configuration.
+
+**Controller build execution disabled**
+
+The controller will now manage jobs and schedule workloads, while the agents execute the assigned tasks.
+
+This is also the recommended Jenkins configuration for avoiding resource contention on the controller.
+
+## 7. Test Build Agent Execution
+
+### Create a test Pipeline job.
+
+Navigate to:
+
+`Jenkins Dashboard → New Item → Pipeline`
+
+Enter a job name:
+
+```text
+test-linux-build-agent
+```
+
+Use the following Pipeline script:
+
+```groovy
+pipeline {
+    agent {
+        label 'linux-build'
+    }
+
+    stages {
+        stage('Verify Agent') {
+            steps {
+                sh '''
+                    echo "Build execution verification"
+                    echo "Hostname:"
+                    hostname
+
+                    echo "Jenkins Node:"
+                    echo $NODE_NAME
+
+                    echo "Java Version:"
+                    java -version
+
+                    echo "Current Directory:"
+                    pwd
+                '''
+            }
+        }
+    }
+}
+```
+
+Save and select **Build Now**.
+
+### Expected results
+
+In the Console Output, verify:
+
+- Hostname matches the build agent server.
+- Jenkins node name is `linux-build-agent-01`.
+- Java version is displayed.
+- Workspace is located on the agent.
+- Build completes successfully.
+
+If these conditions are satisfied, the build agent is working correctly.
+
+## 8. Final Verification Checklist
+
+| Task | Status | Requirement |
+| --- | --- | --- |
+| Java 21 installed on agent | [ ] | Required |
+| SSH service running | [ ] | Required |
+| Dedicated agent user created | [ ] | Required |
+| SSH public-key authentication configured | [ ] | Required |
+| SSH credentials added to Jenkins | [ ] | Required |
+| Jenkins agent node created | [ ] | Required |
+| Agent status Online | [ ] | Required |
+| Controller executors set to 0 | [ ] | Required |
+| Test Pipeline executed on agent | [ ] | Required |
+
+## 9. Important Production Considerations
+
+1. Never use root as the Jenkins agent user.
+2. Keep controller and agent SSH access restricted.
+3. Use separate agents for different build environments when necessary.
+4. Install build tools on agents, not on the controller.
+5. Monitor agent CPU, memory and disk utilization.
+6. Configure agent executors according to available resources.
+7. Keep build artifacts in an artifact repository or another appropriate storage location rather than relying only on agent workspaces.
+
