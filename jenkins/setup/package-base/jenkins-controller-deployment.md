@@ -23,20 +23,20 @@ Ensure you have:
 
 ## **2. Update the operating system**
 
-Log in to the server and update packages.
+**Log in to the server and update packages.**
 
 ```bash
 dnf clean all
 dnf update -y
 ```
 
-Check the OS version:
+**Check the OS version:**
 
 ```bash
 cat /etc/os-release
 ```
 
-Check available disk space:
+**Check available disk space:**
 
 ```bash
 df -h
@@ -44,19 +44,19 @@ df -h
 
 ## **3. Install Java**
 
-Jenkins requires Java to run. Install OpenJDK 21:
+**Jenkins requires Java to run. Install OpenJDK 21:**
 
 ```bash
 dnf install java-21-openjdk
 ```
 
-Verify Java:
+**Verify Java:**
 
 ```bash
 java -version
 ```
 
-Check the Java executable:
+**Check the Java executable:**
 
 ```bash
 which java
@@ -67,27 +67,27 @@ readlink -f "$(which java)"
 
 We will install the **LTS version**, which is preferable for production environments.
 
-First, download the Jenkins repository configuration:
+**First, download the Jenkins repository configuration:**
 
 ```bash
 sudo wget -O /etc/yum.repos.d/jenkins.repo \
 https://pkg.jenkins.io/rpm-stable/jenkins.repo
 ```
 
-Import the current Jenkins repository signing key:
+**Import the current Jenkins repository signing key:**
 
 ```bash
 rpm --import https://pkg.jenkins.io/rpm-stable/jenkins.io-2026.key
 ```
 
-Refresh the repository cache:
+**Refresh the repository cache:**
 
 ```bash
 dnf clean all
 dnf makecache
 ```
 
-Verify that the Jenkins repository is configured:
+**Verify that the Jenkins repository is configured:**
 
 ```bash
 dnf repolist | grep -i jenkins
@@ -100,25 +100,25 @@ You should see the Jenkins stable repository in the output.
 
 ## **5. Install Jenkins**
 
-Install the required dependencies:
+**Install the required dependencies:**
 
 ```bash
 dnf install fontconfig
 ```
 
-Install Jenkins:
+**Install Jenkins:**
 
 ```bash
 dnf install jenkins
 ```
 
-Reload systemd:
+**Reload systemd:**
 
 ```bash
 systemctl daemon-reload
 ```
 
-Verify the installed Jenkins package:
+**Verify the installed Jenkins package:**
 
 ```bash
 rpm -qa | grep -i jenkins
@@ -126,31 +126,31 @@ rpm -qa | grep -i jenkins
 
 ## **6. Enable and start Jenkins**
 
-Enable Jenkins to start automatically after server reboot:
+**Enable Jenkins to start automatically after server reboot:**
 
 ```bash
 systemctl enable jenkins
 ```
 
-Start Jenkins:
+**Start Jenkins:**
 
 ```bash
 systemctl start jenkins
 ```
 
-Check the service status:
+**Check the service status:**
 
 ```bash
 systemctl status jenkins
 ```
 
-Expected status:
+**Expected status:**
 
 ```plaintext
 Active: active (running)
 ```
 
-Check whether Jenkins is listening on port 8080:
+**Check whether Jenkins is listening on port 8080:**
 
 ```bash
 ss -tulnp | grep 8080
@@ -160,25 +160,25 @@ ss -tulnp | grep 8080
 
 If `firewalld` is running, allow inbound traffic on port 8080.
 
-Check firewall status:
+**Check firewall status:**
 
 ```bash
 systemctl status firewalld
 ```
 
-Allow Jenkins port:
+**Allow Jenkins port:**
 
 ```bash
 firewall-cmd --permanent --add-port=8080/tcp
 ```
 
-Reload firewall rules:
+**Reload firewall rules:**
 
 ```bash
 firewall-cmd --reload
 ```
 
-Verify:
+**Verify:**
 
 ```bash
 firewall-cmd --list-ports
@@ -194,13 +194,13 @@ Expected output should include:
 
 ## **8. Access Jenkins web interface**
 
-Open a browser from your workstation:
+**Open a browser from your workstation:**
 
 ```plaintext
 http://YOUR_SERVER_IP:8080
 ```
 
-For example:
+**For example:**
 
 ```plaintext
 http://192.168.1.100:8080
@@ -208,17 +208,16 @@ http://192.168.1.100:8080
 
 You should see the Jenkins initial setup page.
 
-[]()
 
 ### **Retrieve the initial administrator password**
 
-Run:
+**Run:**
 
 ```bash
 sudo cat /var/lib/jenkins/secrets/initialAdminPassword
 ```
 
-Copy the password and paste it into the Jenkins Unlock page.
+> Copy the password and paste it into the Jenkins Unlock page.
 
 ### **Install plugins**
 
@@ -262,7 +261,7 @@ curl -I http://localhost:8080
 journalctl -u jenkins -n 100 --no-pager
 ```
 
-Follow live logs:
+**Follow live logs:**
 
 ```bash
 journalctl -u jenkins -f
@@ -299,56 +298,58 @@ Keep these commands handy for daily administration.
 
 ## **12. Troubleshooting common issues**
 
-**Issue 1: Jenkins service fails to start**
+### **Issue 1: Jenkins service fails to start**
 
-Check:
+**Check:**
 
 ```bash
-sudo systemctl status jenkins -l
-sudo journalctl -xeu jenkins
+systemctl status jenkins -l
+journalctl -xeu jenkins
 ```
 
-Verify Java:
+**Verify Java:**
 
 ```bash
 java -version
 ```
 
-Make sure Jenkins is running with a supported Java version.
+> Make sure Jenkins is running with a supported Java version.
 
-**Issue 2: Port 8080 is already in use**
 
-Check:
+### **Issue 2: Port 8080 is already in use**
+
+**Check:**
 
 ```bash
 sudo ss -tulnp | grep ':8080'
 ```
 
-If another application is using port 8080, configure Jenkins to use another port through a systemd override.
+> If another application is using port 8080, configure Jenkins to use another port through a systemd override.
 
+**Run:**
 ```bash
-sudo systemctl edit jenkins
+systemctl edit jenkins
 ```
 
-Add:
+**Add:**
 
 ```ini
 [Service]
 Environment="JENKINS_PORT=8081"
 ```
 
-Save and execute:
+**Save and execute:**
 
 ```bash
-sudo systemctl daemon-reload
-sudo systemctl restart jenkins
+systemctl daemon-reload
+systemctl restart jenkins
 ```
 
-Allow the new port in the firewall if necessary.
+> Allow the new port in the firewall if necessary.
 
-**Issue 3: Cannot access Jenkins from a browser**
+### **Issue 3: Cannot access Jenkins from a browser**
 
-Check:
+**Check:**
 
 ```bash
 systemctl status jenkins
@@ -356,13 +357,13 @@ firewall-cmd --list-all
 ss -tulnp | grep 8080
 ```
 
-Also check your network firewall, security groups, or upstream network ACLs.
+> Also check your network firewall, security groups, or upstream network ACLs.
 
 ## **13. Backup recommendation**
 
 Before making major changes or upgrading Jenkins, back up the Jenkins home directory.
 
-Example:
+**Example:**
 
 ```bash
 systemctl stop jenkins
@@ -377,33 +378,3 @@ Make sure `/backup` exists and has sufficient storage.
 
 For production, schedule regular backups and store copies outside the Jenkins server.
 
-## **14. Jenkins upgrade procedure**
-
-When a new Jenkins LTS package is available:
-
-Check available versions:
-
-```bash
-dnf check-update jenkins
-```
-
-Upgrade Jenkins:
-
-```bash
-dnf upgrade jenkins
-```
-
-Restart Jenkins:
-
-```bash
-systemctl restart jenkins
-```
-
-Verify:
-
-```bash
-systemctl status jenkins
-rpm -q jenkins
-```
-
-Always take a backup before upgrading production Jenkins.
