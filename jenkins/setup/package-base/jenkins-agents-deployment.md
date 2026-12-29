@@ -50,26 +50,26 @@ Perform the following steps on the separate build agent server.
 
 ### 4.1 Install Java and required packages
 
-For Java-based builds, install the JDK:
+**For Java-based builds, install the JDK:**
 
 ```bash
 dnf install java-21-openjdk java-21-openjdk-devel git openssh-server
 ```
 
-Start and enable SSH:
+**Start and enable SSH:**
 
 ```bash
 systemctl enable --now sshd
 ```
 
-Verify Java:
+**Verify Java:**
 
 ```bash
 java -version
 javac -version
 ```
 
-Verify SSH:
+**Verify SSH:**
 
 ```bash
 systemctl status sshd
@@ -83,20 +83,20 @@ systemctl status sshd
 
 ### 4.2 Create a dedicated Jenkins agent user
 
-Do not use the root account for Jenkins agent execution.
+**Do not use the root account for Jenkins agent execution.**
 
 ```bash
 useradd -m -s /bin/bash jenkins-agent
 ```
 
-Create the agent workspace:
+**Create the agent workspace:**
 
 ```bash
 mkdir -p /home/jenkins-agent/workspace
 chown -R jenkins-agent:jenkins-agent /home/jenkins-agent
 ```
 
-Verify:
+**Verify:**
 
 ```bash
 id jenkins-agent
@@ -107,56 +107,54 @@ ls -ld /home/jenkins-agent
 
 The Jenkins controller will connect to the agent using SSH public-key authentication.
 
-On the controller, generate a dedicated SSH key pair as the Jenkins service user:
+#### **On the controller, generate a dedicated SSH key pair as the Jenkins service user:**
 
 ```bash
-sudo -u jenkins mkdir -p /var/lib/jenkins/.ssh
+su - jenkins 
+mkdir -p /var/lib/jenkins/.ssh
 
-sudo -u jenkins ssh-keygen \
--t ed25519 \
--f /var/lib/jenkins/.ssh/agent_key
+ssh-keygen -t ed25519 -f /var/lib/jenkins/.ssh/agent_key
 ```
 
 Set a passphrase when prompted and retain it for Jenkins credentials.
 
-Display the public key:
+**Display the public key:**
 
 ```bash
-sudo cat /var/lib/jenkins/.ssh/agent_key.pub
+cat /var/lib/jenkins/.ssh/agent_key.pub
 ```
 
 Copy the public key.
 
-On the build agent, execute:
+
+#### **On the build agent, execute:**
 
 ```bash
-sudo mkdir -p /home/jenkins-agent/.ssh
+mkdir -p /home/jenkins-agent/.ssh
 
-sudo vi /home/jenkins-agent/.ssh/authorized_keys
+vim /home/jenkins-agent/.ssh/authorized_keys
 ```
 
 Paste the public key and save.
 
-Set the correct permissions:
+
+**Set the correct permissions:**
 
 ```bash
-sudo chown -R jenkins-agent:jenkins-agent \
-/home/jenkins-agent/.ssh
+chown -R jenkins-agent:jenkins-agent /home/jenkins-agent/.ssh
 
-sudo chmod 700 /home/jenkins-agent/.ssh
+chmod 700 /home/jenkins-agent/.ssh
 
-sudo chmod 600 \
-/home/jenkins-agent/.ssh/authorized_keys
+chmod 600 /home/jenkins-agent/.ssh/authorized_keys
 ```
 
 ### 4.4 Verify SSH connectivity
 
-From the Jenkins controller:
+**From the Jenkins controller:**
 
 ```bash
-sudo -u jenkins ssh \
--i /var/lib/jenkins/.ssh/agent_key \
-jenkins-agent@AGENT_IP
+su - jenkins
+ssh -i /var/lib/jenkins/.ssh/agent_key jenkins-agent@AGENT_IP
 ```
 
 Replace `AGENT_IP` with the actual build agent IP address.
@@ -174,31 +172,30 @@ Verify that:
 
 ## 5. Configure Jenkins Controller
 
-Perform the following steps in the Jenkins web interface.
+Perform the following steps in the `Jenkins web interface`.
 
 ### 5.1 Install SSH Build Agents plugin
 
-Navigate to:
+**Navigate to:**
 
 `Manage Jenkins → Plugins → Available plugins`
 
-Search for:
+**Search for:**
 
 `SSH Build Agents`
 
 Install the plugin if it is not already installed.
 
-Official reference: [SSH Build Agents plugin](https://plugins.jenkins.io/ssh-slaves/).
 
 ### 5.2 Add SSH credentials
 
-Navigate to:
+**Navigate to:**
 
 `Manage Jenkins → Credentials → System → Global credentials`
 
 Select **Add Credentials**.
 
-Configure:
+**Configure:**
 
 | Field | Value |
 | --- | --- |
@@ -209,10 +206,10 @@ Configure:
 | Private Key | Enter directly |
 | Passphrase | Your SSH key passphrase |
 
-To obtain the private key:
+**To obtain the private key:**
 
 ```bash
-sudo cat /var/lib/jenkins/.ssh/agent_key
+cat /var/lib/jenkins/.ssh/agent_key
 ```
 
 Copy its contents into the Private Key field.
@@ -223,23 +220,23 @@ Save the credentials.
 
 ### 5.3 Add a new Jenkins node
 
-Navigate to:
+**Navigate to:**
 
 `Manage Jenkins → Nodes → New Node`
 
-Enter:
+**Enter:**
 
 ```text
 Node name: linux-build-agent-01
 ```
 
-Select:
+**Select:**
 
 `Permanent Agent`
 
 Click Create.
 
-Configure the following:
+**Configure the following:**
 
 | Configuration | Value |
 | --- | --- |
@@ -256,7 +253,7 @@ Configure the following:
 
 Save the configuration.
 
-Executor count 2 is an initial example. Adjust it according to the agent's CPU, RAM and build workload.
+`Executor count 2` is an initial example. Adjust it according to the agent's CPU, RAM and build workload.
 
 ### 5.4 Configure SSH host-key verification
 
@@ -272,17 +269,16 @@ sudo -u jenkins ssh-keyscan -H AGENT_IP \
 Ensure permissions:
 
 ```bash
-sudo chown jenkins:jenkins \
-/var/lib/jenkins/.ssh/known_hosts
+chown jenkins:jenkins /var/lib/jenkins/.ssh/known_hosts
 
-sudo chmod 600 /var/lib/jenkins/.ssh/known_hosts
+chmod 600 /var/lib/jenkins/.ssh/known_hosts
 ```
 
 This allows Jenkins to verify the agent's identity during SSH connections.
 
 ### 5.5 Verify agent connection
 
-Navigate to:
+**Navigate to:**
 
 `Manage Jenkins → Nodes → linux-build-agent-01`
 
@@ -290,17 +286,17 @@ Check the agent status.
 
 Expected status: **Online**
 
-If the agent is offline, check its node log for SSH authentication, Java, network or host-key verification errors.
+If the agent is `offline`, check its `node log` for SSH authentication, Java, network or host-key verification errors.
 
 ## 6. Disable Build Execution on Controller
 
 Since the requirement is to use agents exclusively for builds, disable executors on the Jenkins controller.
 
-Navigate to:
+**Navigate to:**
 
 `Manage Jenkins → Nodes → Built-In Node → Configure`
 
-Change:
+**Change:**
 
 | Setting | Value |
 | --- | --- |
@@ -318,17 +314,17 @@ This is also the recommended Jenkins configuration for avoiding resource content
 
 ### Create a test Pipeline job.
 
-Navigate to:
+**Navigate to:**
 
 `Jenkins Dashboard → New Item → Pipeline`
 
-Enter a job name:
+**Enter a job name:**
 
 ```text
 test-linux-build-agent
 ```
 
-Use the following Pipeline script:
+**Use the following Pipeline script:**
 
 ```groovy
 pipeline {
