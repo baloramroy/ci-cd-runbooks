@@ -40,9 +40,9 @@ java -version
 readlink -f "$(which java)"
 ```
 
-**Important:** Verify the Java version actually used by Jenkins from:
-
-`Manage Jenkins → System Information → System Properties → java.runtime.version`
+>[!IMPORTANT]
+>Verify the Java version actually used by Jenkins from: \
+>`Manage Jenkins → System Information → System Properties → java.runtime.version`
 
 The system's default Java version and Jenkins's running Java version may differ.
 
@@ -78,7 +78,7 @@ cp -a /etc/sysconfig/jenkins /backup/ 2>/dev/null || true
 ls -lh /backup/
 ```
 
-**Important:** Keep Jenkins stopped during the Java and Jenkins upgrade procedure.
+**Important:** Keep Jenkins **stopped** during the Java and **Jenkins upgrade procedure**.
 
 ## 3. Verify Jenkins Repository and GPG Configuration
 
@@ -86,6 +86,12 @@ ls -lh /backup/
 
 ```bash
 dnf repolist | grep jenkins
+```
+
+**Check available Jenkins updates:**
+
+```bash
+dnf check-update jenkins
 ```
 
 **Check imported GPG keys:**
@@ -102,14 +108,8 @@ rpm --import https://pkg.jenkins.io/rpm-stable/jenkins.io-2026.key
 
 > Always import the latest key.
 
-**Check available Jenkins updates:**
-
-```bash
-dnf check-update jenkins
-```
-
-## 4. Upgrade Java 21 to Java 25
->[!Note]
+## 4. Upgrade Java on `Jenkins Master`
+>[!NOTE]
 >Jenkins requires a supported Java runtime to run. `Java 25` is supported starting from `Jenkins LTS 2.541.1`.
 
 ### **4.1 Configure the Adoptium repository**
@@ -127,7 +127,7 @@ gpgkey=https://packages.adoptium.net/artifactory/api/gpg/key/public
 EOF
 ```
 
-This uses the OS ID automatically (`centos` or `rhel`).
+- Replace the ID variable with (`centos` or `rhel`).
 
 **Refresh repository metadata**
 
@@ -165,7 +165,7 @@ alternatives --display java
 alternatives --config java
 ```
 
-Select the Java 25 installation from the available options.
+- Select the **Java 25** installation from the available options.
 
 **Verify:**
 
@@ -244,10 +244,11 @@ java -version
 
 > Repeat these steps on all Jenkins agents.
 
-**Important:** If an SSH agent has a specific Java executable configured in its launcher settings, verify that it points to Java 25 as well.
+>[!IMPORTANT] 
+>If an SSH agent has a specific Java executable configured in its launcher settings, verify that it points to Java 25 as well.
+
 
 ## 6. Upgrade Jenkins
-
 
 >[!TIP]
 >After completing the Java upgrade on the controller and agents, verify the Java versions before proceeding.
@@ -358,25 +359,6 @@ Replace `2.580.2` with the required version available in the configured reposito
 ```bash
 dnf --showduplicates list jenkins
 ```
-
-## 11. Final Verification Checklist
-
-- [ ] Current Jenkins version recorded.
-- [ ] Jenkins home directory backup completed.
-- [ ] Jenkins repository verified.
-- [ ] Jenkins GPG key verified.
-- [ ] Java 25 installed on the controller.
-- [ ] Java 25 configured for Jenkins service.
-- [ ] Java 25 installed on all build agents.
-- [ ] Jenkins upgraded successfully.
-- [ ] Jenkins service started successfully.
-- [ ] Jenkins service is active.
-- [ ] Jenkins running Java version verified.
-- [ ] All build agents are online.
-- [ ] Agent Java versions verified.
-- [ ] Jenkins web interface accessible.
-- [ ] Jobs and plugins verified.
-- [ ] Test build executed successfully.
 
 ---
 
