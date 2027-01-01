@@ -44,6 +44,48 @@ df -h
 
 ## **3. Install Java**
 
+### ⬛3.1 `For Java 25 Installation:`
+
+>[!NOTE]
+>Jenkins requires a supported Java runtime to run. `Java 25` is supported starting from `Jenkins LTS 2.541.1`.
+
+**Configure the Adoptium repository For CentOS Stream 9 / RHEL 9**
+
+```bash
+tee /etc/yum.repos.d/adoptium.repo <<'EOF'
+[Adoptium]
+name=Adoptium
+baseurl=https://packages.adoptium.net/artifactory/rpm/${ID}/$releasever/$basearch
+enabled=1
+gpgcheck=1
+gpgkey=https://packages.adoptium.net/artifactory/api/gpg/key/public
+EOF
+```
+
+- Replace the ID variable with (`centos` or `rhel`).
+
+**Refresh repository metadata**
+
+```bash
+dnf makecache
+```
+
+**Install the Eclipse Temurin 25 JDK:**
+
+```bash
+dnf install temurin-25-jdk
+```
+
+
+**Verify Java 25 Installation**
+
+```bash
+java -version
+```
+
+
+### ⬛3.2 `For Java 21 Installation:`
+
 **Jenkins requires Java to run. Install OpenJDK 21:**
 
 ```bash
@@ -95,7 +137,7 @@ dnf repolist | grep -i jenkins
 
 You should see the Jenkins stable repository in the output.
 
-**Important:** Jenkins changed its Linux repository signing keys in 2025–2026. Use the `jenkins.io-2026.key` signing key rather than older installation instructions that use `jenkins.io.key`.&#x20;
+**Important:** Jenkins changed its Linux repository signing keys in 2025–2026. Use the `jenkins.io-2026.key` signing key rather than older installation instructions that use `jenkins.io.key`.
 
 
 ## **5. Install Jenkins**
