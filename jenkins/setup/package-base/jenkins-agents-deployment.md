@@ -210,7 +210,7 @@ Perform the following steps on the separate build agent server.
 - **From the Jenkins controller:**
 
 	```bash
-	sudo -u jenkins ssh -i /var/lib/jenkins/.ssh/id_ed25519 user@192.168.1.100
+	sudo -u jenkins ssh -i /var/lib/jenkins/.ssh/id_ed25519 jenkins-agent@AGENT_IP
 	```
 
 	- Replace `AGENT_IP` with the actual build agent IP address.
@@ -269,7 +269,7 @@ Perform the following steps in the `Jenkins web interface`.
 - **To obtain the private key:**
 
 	```bash
-	cat /var/lib/jenkins/.ssh/agent_key
+	cat /var/lib/jenkins/.ssh/id_ed25519
 	```
 
 	- Copy its contents into the Private Key field.
